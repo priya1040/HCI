@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TIME MACHINE — Chronos Corp</title>
+
+<!-- Google Fonts: sci-fi style fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+
+
+:root {
+  --bg:     #020212;   
+  --cyan:   #00d4ff;   
+  --purple: #8b5cf6;
+  --red:    #ff3366;   
+  --green:  #00ff88;   
+  --amber:  #ffa500;   
+  --text:   #dde4f0;
+  --dim:    #5a6a88;
+  --border: rgba(0,212,255,.22);
+}
+
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Rajdhani', sans-serif; }
+
+
+#stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+.star  { position: absolute; border-radius: 50%; background: #fff; animation: twinkle var(--d,3s) var(--delay,0s) infinite alternate; }
+@keyframes twinkle { from { opacity: .05; } to { opacity: .9; } }
+
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: linear-gradient(rgba(0,212,255,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,212,255,.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+
+#pbar { position: fixed; top: 0; left: 0; height: 3px; z-index: 999; background: linear-gradient(90deg, var(--cyan), var(--purple)); transition: width .5s; width: 0%; box-shadow: 0 0 10px var(--cyan); }
+
+#stepdots { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 9px; z-index: 999; }
+.sdot        { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); transition: all .3s; }
+.sdot.active { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); transform: scale(1.4); }
+.sdot.done   { background: var(--purple); }
+
+#app { position: relative; z-index: 1; height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+
+.screen { display: none; width: 100%; max-width: 640px; flex-direction: column; animation: slideUp .4s ease both; }
+.screen.active { display: flex; }
+@keyframes slideUp { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:translateY(0); } }
+
+.panel {
+  background: rgba(7,7,28,.9);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 32px 36px;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 0 40px rgba(0,212,255,.08);
+  max-height: 82vh;
+  overflow-y: visible;
+}
+.panel::-webkit-scrollbar { width: 3px; }
+.panel::-webkit-scrollbar-thumb { background: var(--cyan); }
+
+.t-hero    { font-family: 'Orbitron', monospace; font-size: clamp(2.8rem,7vw,4.8rem); font-weight: 900; background: linear-gradient(135deg, var(--cyan), var(--purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: .95; }
+.t-section { font-family: 'Orbitron', monospace; font-size: 1.15rem; color: var(--cyan); letter-spacing: 3px; text-transform: uppercase; }
+.t-mono    { font-family: 'Share Tech Mono', monospace; font-size: .78rem; color: var(--dim); letter-spacing: 2px; text-transform: uppercase; }
+.t-label   { font-family: 'Share Tech Mono', monospace; font-size: .72rem; color: var(--cyan); letter-spacing: 2px; text-transform: uppercase; display: block; margin-bottom: 8px; }
+
+.igroup { margin-bottom: 20px; }
+.ifield {
+  width: 100%;
+  background: rgba(0,212,255,.04);
+  border: 1px solid rgba(0,212,255,.18);
+  border-radius: 7px;
+  padding: 12px 16px;
+  color: var(--text);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  outline: none;
+  transition: border-color .25s, box-shadow .25s;
+}
+.ifield:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,212,255,.12); }
+.ifield.ok    { border-color: var(--green); }
+.ifield.err   { border-color: var(--red); box-shadow: 0 0 0 3px rgba(255,51,102,.12); }
+
+select.ifield { appearance: none; cursor: pointer; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M0 0l5 7 5-7z' fill='%2300d4ff'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+select.ifield option { background: #0a0a22; }
+
+.errmsg      { font-family: 'Share Tech Mono', monospace; font-size: .72rem; color: var(--red); margin-top: 6px; display: none; }
+.errmsg.show { display: block; }
+
+.btn       { padding: 13px 30px; border: none; border-radius: 7px; font-family: 'Orbitron', monospace; font-size: .78rem; font-weight: 700; letter-spacing: 2px; cursor: pointer; text-transform: uppercase; transition: all .25s; }
+.btn-prime { background: linear-gradient(135deg, var(--cyan), var(--purple)); color: #020212; box-shadow: 0 4px 18px rgba(0,212,255,.3); }
+.btn-prime:hover    { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,212,255,.5); }
+.btn-prime:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+.btn-ghost  { background: transparent; color: var(--dim); border: 1px solid rgba(255,255,255,.12); }
+.btn-ghost:hover { color: var(--text); }
+.btn-danger { background: rgba(255,51,102,.1); color: var(--red); border: 1px solid rgba(255,51,102,.3); }
+.brow { display: flex; gap: 10px; margin-top: 26px; justify-content: flex-end; }
+
+.backlink { font-family: 'Share Tech Mono', monospace; font-size: .72rem; color: var(--dim); cursor: pointer; letter-spacing: 2px; display: inline-block; margin-bottom: 18px; }
+.backlink:hover { color: var(--cyan); }
+
+input[type=range] { -webkit-appearance: none; width: 100%; height: 4px; background: linear-gradient(90deg, var(--purple), var(--cyan)); border-radius: 2px; outline: none; cursor: pointer; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--cyan); border: 2px solid var(--bg); box-shadow: 0 0 12px var(--cyan); cursor: pointer; }
+
+.bigval { font-family: 'Orbitron', monospace; font-size: 2rem; color: var(--cyan); text-align: center; padding: 14px; margin: 12px 0; border: 1px solid rgba(0,212,255,.2); border-radius: 8px; background: rgba(0,212,255,.04); text-shadow: 0 0 20px var(--cyan); }
+
+.dur-display { font-family: 'Orbitron', monospace; font-size: 1.8rem; color: var(--cyan); text-align: center; margin: 14px 0; text-shadow: 0 0 18px var(--cyan); }
+
+/*PAST / FUTURE TOGGLE*/
+.ttabs { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 22px; }
+.ttab  { flex: 1; padding: 11px; background: transparent; border: none; color: var(--dim); font-family: 'Orbitron', monospace; font-size: .75rem; letter-spacing: 2px; cursor: pointer; transition: all .25s; }
+.ttab.on { background: rgba(0,212,255,.12); color: var(--cyan); }
+
+.dgrid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+.sugbox  { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: rgba(7,7,28,.97); border: 1px solid var(--border); border-radius: 8px; max-height: 200px; overflow-y: auto; display: none; z-index: 50; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+.sugitem { padding: 11px 16px; cursor: pointer; font-size: .92rem; display: flex; align-items: center; gap: 10px; transition: background .15s; }
+.sugitem:hover { background: rgba(0,212,255,.1); color: var(--cyan); }
+
+.rcards { display: flex; gap: 10px; margin: 10px 0; }
+.rcard  { flex: 1; }
+.rcard input[type=radio] { display: none; }
+.rlabel { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border: 1px solid rgba(255,255,255,.1); border-radius: 7px; cursor: pointer; transition: all .25s; font-size: .92rem; }
+.rcard input[type=radio]:checked + .rlabel { border-color: var(--cyan); background: rgba(0,212,255,.1); color: var(--cyan); }
+
+.condf      { max-height: 0; overflow: hidden; transition: max-height .4s ease; }
+.condf.open { max-height: 500px; overflow: visible;  }
+
+.sumcard { background: rgba(0,212,255,.03); border: 1px solid rgba(0,212,255,.12); border-radius: 8px; padding: 14px 18px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+.sumcard:hover { border-color: rgba(0,212,255,.3); }
+.sumlabel { font-family: 'Share Tech Mono', monospace; font-size: .68rem; color: var(--dim); letter-spacing: 2px; margin-bottom: 4px; }
+.sumval   { font-family: 'Orbitron', monospace; font-size: .88rem; color: var(--cyan); }
+.editbtn  { background: none; border: 1px solid rgba(255,255,255,.1); color: var(--dim); padding: 5px 12px; border-radius: 4px; font-size: .7rem; letter-spacing: 1px; cursor: pointer; font-family: 'Share Tech Mono', monospace; }
+.editbtn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+.warnbox  { background: rgba(255,165,0,.06); border: 1px solid rgba(255,165,0,.25); border-radius: 8px; padding: 14px 18px; margin-bottom: 12px; }
+.warnbox h4 { font-family: 'Share Tech Mono', monospace; font-size: .78rem; color: var(--amber); letter-spacing: 2px; margin-bottom: 6px; }
+.warnbox p  { font-size: .85rem; color: rgba(255,165,0,.7); line-height: 1.5; }
+.checkrow { display: flex; align-items: flex-start; gap: 12px; margin: 18px 0; }
+.checkrow input { width: 18px; height: 18px; cursor: pointer; accent-color: var(--amber); flex-shrink: 0; }
+.checkrow label { font-family: 'Share Tech Mono', monospace; font-size: .78rem; color: rgba(255,165,0,.8); cursor: pointer; letter-spacing: 1px; line-height: 1.5; }
+
+.mapbox  { height: 110px; background: rgba(0,212,255,.025); border: 1px solid rgba(0,212,255,.1); border-radius: 8px; margin-bottom: 16px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+.mapgrid { position: absolute; inset: 0; background-image: linear-gradient(rgba(0,212,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(0,212,255,.06) 1px, transparent 1px); background-size: 20px 20px; }
+.maptext { position: relative; z-index: 2; font-family: 'Share Tech Mono', monospace; font-size: .72rem; color: var(--dim); letter-spacing: 3px; margin-left: 14px; }
+
+@keyframes earthSpin { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(30deg); } }
+
+@keyframes glitch {
+  0%,100% { transform: translate(0); filter: none; }
+  25%      { transform: translate(-3px, 2px); filter: hue-rotate(80deg); }
+  50%      { transform: translate(2px, -1px); filter: hue-rotate(-80deg); }
+  75%      { transform: translate(-1px, 3px); filter: hue-rotate(40deg); }
+}
+
+/* WARP SCREEN */
+#screen-warp { position: fixed; inset: 0; z-index: 800; background: var(--bg); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
+.warplines   { position: absolute; inset: 0; overflow: hidden; }
+.wline       { position: absolute; height: 2px; animation: wline var(--d,.5s) var(--delay,0s) linear infinite; opacity: 0; }
+@keyframes wline { 0% { transform: translateX(-110vw) scaleX(.05); opacity:0; } 20%,80% { opacity: var(--op,.6); } 100% { transform: translateX(110vw) scaleX(4); opacity:0; } }
+.warp-title  { font-family: 'Orbitron', monospace; font-size: 1.4rem; color: var(--cyan); text-align: center; z-index: 1; animation: glitch .25s infinite; }
+.warp-detail { font-family: 'Share Tech Mono', monospace; font-size: .72rem; color: var(--dim); letter-spacing: 3px; z-index: 1; }
+.wprogwrap   { width: 300px; height: 5px; background: rgba(255,255,255,.08); border-radius: 3px; overflow: hidden; z-index: 1; }
+.wprog       { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--purple)); width: 0%; transition: width .15s; box-shadow: 0 0 10px var(--cyan); }
+
+/* ARRIVAL SCREEN */
+#screen-arrival { position: fixed; inset: 0; z-index: 800; background: var(--bg); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 20px; text-align: center; padding: 20px; }
+.ring      { width: 100px; height: 100px; border: 2px solid var(--cyan); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.4rem; box-shadow: 0 0 28px var(--cyan); animation: ringpulse 2s ease-in-out infinite; }
+@keyframes ringpulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.arriveloc  { font-family: 'Orbitron', monospace; font-size: clamp(1.2rem,4vw,1.8rem); font-weight: 900; color: var(--cyan); text-shadow: 0 0 30px var(--cyan); animation: textpulse 2s ease-in-out infinite; }
+@keyframes textpulse { 0%,100% { text-shadow: 0 0 20px var(--cyan); } 50% { text-shadow: 0 0 60px var(--cyan); } }
+.arrivecard { background: rgba(0,255,136,.03); border: 1px solid rgba(0,255,136,.18); border-radius: 10px; padding: 20px 24px; width: 100%; max-width: 400px; text-align: left; }
+.acrow      { margin-bottom: 14px; }
+.aclabel    { font-family: 'Share Tech Mono', monospace; font-size: .68rem; color: var(--dim); letter-spacing: 2px; margin-bottom: 4px; }
+.acval      { font-family: 'Orbitron', monospace; font-size: .92rem; color: var(--green); }
+
+/*WELCOME SCREEN */
+#s1 { align-items: center; text-align: center; gap: 18px; }
+.intro-tagline { font-family: 'Share Tech Mono', monospace; font-size: .75rem; color: var(--dim); letter-spacing: 5px; }
+.intro-desc    { font-size: 1rem; color: var(--dim); max-width: 380px; line-height: 1.75; }
+.begin-btn     { padding: 17px 52px; font-size: .9rem; margin-top: 8px; }
+
+/* Decorative rotating rings */
+.oring { position: absolute; border: 1px solid rgba(0,212,255,.06); border-radius: 50%; animation: spin var(--t,30s) linear infinite; pointer-events: none; }
+@keyframes spin { from { transform: translate(-50%,-50%) rotate(0deg); } to { transform: translate(-50%,-50%) rotate(360deg); } }
+
+hr.div { border: none; border-top: 1px solid rgba(255,255,255,.05); margin: 18px 0; }
+
+</style>
+</head>
+<body>
+
+<!-- Background stars (filled by JS below) -->
+<div id="stars"></div>
+
+<!-- Top progress bar -->
+<div id="pbar"></div>
+
+<!-- Step indicator dots -->
+<div id="stepdots"></div>
+
+<!--MAIN APP -->
+<div id="app">
+
+  <!-- SCREEN 1: WELCOME -->
+  <div class="screen active" id="s1">
+    <div class="oring" style="width:380px;height:380px;top:50%;left:50%;--t:40s"></div>
+    <div class="oring" style="width:550px;height:550px;top:50%;left:50%;--t:60s;animation-direction:reverse"></div>
+
+    <p class="intro-tagline">// CHRONOS CORP · v4.2.0 //</p>
+    <h1 class="t-hero" id="hero-title">TIME<br>MACHINE</h1>
+    <p class="t-mono" style="margin-top:-6px">TRAVEL ANYWHERE · ANYTIME</p>
+    <p class="intro-desc">The world's first certified temporal-displacement platform. Journey through history or leap into the future — anywhere on Earth.</p>
+    <button class="btn btn-prime begin-btn" onclick="goto(2)">⟶ BEGIN JOURNEY</button>
+  </div>
+
+  <!-- SCREEN 2: TRAVELER IDENTITY -->
+  <div class="screen" id="s2">
+    <div class="panel">
+      <span class="backlink" onclick="goBack()">← BACK</span>
+      <h2 class="t-section">Traveler Identity</h2>
+      <p class="t-mono" style="margin:6px 0 22px">STEP 1 OF 7 · IDENTITY VERIFICATION</p>
+
+      <div class="igroup">
+        <label class="t-label">Full Name *</label>
+        <input type="text" class="ifield" id="f-name" placeholder="Enter your full name" oninput="validateName()">
+        <p class="errmsg" id="e-name">⚠ Name must be at least 2 characters</p>
+      </div>
+
+      <div class="igroup">
+        <label class="t-label">Email Address *</label>
+        <input type="email" class="ifield" id="f-email" placeholder="traveler@example.com" oninput="validateEmail()">
+        <p class="errmsg" id="e-email">⚠ Enter a valid email — e.g. name@domain.com</p>
+      </div>
+
+      <div class="brow">
+        <button class="btn btn-ghost" onclick="goBack()">← Back</button>
+        <button class="btn btn-prime" onclick="submitProfile()">NEXT →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: DESTINATION -->
+  <div class="screen" id="s3">
+    <div class="panel">
+      <span class="backlink" onclick="goBack()">← BACK</span>
+      <h2 class="t-section">Destination</h2>
+      <p class="t-mono" style="margin:6px 0 22px">STEP 2 OF 7 · SELECT TARGET COORDINATES</p>
+
+      <!-- Globe display -->
+      <div class="mapbox">
+        <div class="mapgrid"></div>
+        <svg viewBox="0 0 120 120" width="90" height="90" style="position:relative;z-index:1;flex-shrink:0;animation:earthSpin 18s linear infinite;opacity:.85">
+          <defs>
+            <radialGradient id="eg" cx="38%" cy="35%">
+              <stop offset="0%"   stop-color="#1a6fd4"/>
+              <stop offset="100%" stop-color="#0a2a6e"/>
+            </radialGradient>
+            <clipPath id="ec"><circle cx="60" cy="60" r="52"/></clipPath>
+          </defs>
+          <!-- Ocean -->
+          <circle cx="60" cy="60" r="52" fill="url(#eg)" stroke="rgba(0,212,255,.4)" stroke-width="1.5"/>
+          <!-- Land masses (simplified ellipses) -->
+          <g clip-path="url(#ec)" fill="rgba(0,212,255,.22)" stroke="rgba(0,212,255,.15)" stroke-width=".5">
+            <ellipse cx="52" cy="44" rx="14" ry="18"/>
+            <ellipse cx="58" cy="66" rx="10" ry="14"/>
+            <ellipse cx="80" cy="52" rx="16" ry="12"/>
+            <ellipse cx="86" cy="70" rx="8"  ry="10"/>
+            <ellipse cx="32" cy="72" rx="6"  ry="8"/>
+          </g>
+          <!-- Globe outline rings -->
+          <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(0,212,255,.5)"  stroke-width="2"/>
+          <circle cx="60" cy="60" r="56" fill="none" stroke="rgba(0,212,255,.12)" stroke-width="4"/>
+          <!-- Destination pin (hidden until user picks a city) -->
+          <circle id="globe-pin"  cx="60" cy="60" r="5" fill="#00d4ff" opacity="0" style="filter:drop-shadow(0 0 5px #00d4ff)"/>
+          <circle id="globe-ring" cx="60" cy="60" r="9" fill="none" stroke="#00d4ff" stroke-width="1.5" opacity="0"/>
+        </svg>
+        <span class="maptext" id="maptxt">SELECT A DESTINATION BELOW</span>
+      </div>
+
+      <!-- Destination search with autocomplete -->
+      <div class="igroup" style="position:relative">
+        <label class="t-label">Travel Destination *</label>
+        <input type="text" class="ifield" id="f-dest" placeholder="Search cities, landmarks…" oninput="searchDestination()" autocomplete="off">
+        <p class="errmsg" id="e-dest">⚠ Please choose a destination from the suggestions list</p>
+        <div class="sugbox" id="sug-dest"></div>
+      </div>
+
+      <div class="brow">
+        <button class="btn btn-ghost" onclick="goBack()">← Back</button>
+        <button class="btn btn-prime" onclick="submitDestination()">NEXT →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 4: TRAVEL DATE -->
+  <div class="screen" id="s4">
+    <div class="panel">
+      <span class="backlink" onclick="goBack()">← BACK</span>
+      <h2 class="t-section">Temporal Coordinates</h2>
+      <p class="t-mono" style="margin:6px 0 22px">STEP 3 OF 7 · SET TRAVEL DATE</p>
+
+      <!-- Past / Future toggle -->
+      <div class="ttabs">
+        <button class="ttab on" id="tb-past"   onclick="setPeriod('past')">◄ PAST</button>
+        <button class="ttab"    id="tb-future" onclick="setPeriod('future')">FUTURE ►</button>
+      </div>
+
+      <!-- Year slider -->
+      <div class="igroup">
+        <label class="t-label">Year * — drag to select year</label>
+        <input type="range" id="sl-year" min="1" max="2025" value="1776" oninput="onYearSlide()">
+        <div class="bigval" id="yr-disp">1776</div>
+      </div>
+
+      <!-- Month / Day / Hour dropdowns -->
+      <div class="dgrid">
+        <div class="igroup">
+          <label class="t-label">Month *</label>
+          <select class="ifield" id="f-month" onchange="fillDays()">
+            <option value="">Month</option>
+            <option value="01">January</option>  <option value="02">February</option>
+            <option value="03">March</option>    <option value="04">April</option>
+            <option value="05">May</option>      <option value="06">June</option>
+            <option value="07">July</option>     <option value="08">August</option>
+            <option value="09">September</option><option value="10">October</option>
+            <option value="11">November</option> <option value="12">December</option>
+          </select>
+        </div>
+        <div class="igroup">
+          <label class="t-label">Day *</label>
+          <select class="ifield" id="f-day"><option value="">Day</option></select>
+        </div>
+        <div class="igroup">
+          <label class="t-label">Hour</label>
+          <select class="ifield" id="f-hour">
+            <option value="00">00:00</option><option value="01">01:00</option>
+            <option value="02">02:00</option><option value="03">03:00</option>
+            <option value="04">04:00</option><option value="05">05:00</option>
+            <option value="06">06:00</option><option value="07">07:00</option>
+            <option value="08">08:00</option><option value="09">09:00</option>
+            <option value="10">10:00</option><option value="11">11:00</option>
+            <option value="12" selected>12:00</option>
+            <option value="13">13:00</option><option value="14">14:00</option>
+            <option value="15">15:00</option><option value="16">16:00</option>
+            <option value="17">17:00</option><option value="18">18:00</option>
+            <option value="19">19:00</option><option value="20">20:00</option>
+            <option value="21">21:00</option><option value="22">22:00</option>
+            <option value="24">24:00</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="brow">
+        <button class="btn btn-ghost" onclick="goBack()">← Back</button>
+        <button class="btn btn-prime" onclick="submitDate()">NEXT →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 5: DURATION OF STAY -->
+  <div class="screen" id="s5">
+    <div class="panel">
+      <span class="backlink" onclick="goBack()">← BACK</span>
+      <h2 class="t-section">Duration of Stay</h2>
+      <p class="t-mono" style="margin:6px 0 22px">STEP 4 OF 7 · HOW LONG WILL YOU STAY?</p>
+
+      <div class="igroup">
+        <label class="t-label">Days — <span id="days-lbl">3</span></label>
+        <input type="range" id="sl-days" min="0" max="365" value="3" oninput="updateDuration()">
+        <div class="dur-display" id="days-disp">3 DAYS</div>
+      </div>
+
+      <div class="igroup">
+        <label class="t-label">Additional Hours — <span id="hrs-lbl">0</span></label>
+        <input type="range" id="sl-hrs" min="0" max="23" value="0" oninput="updateDuration()">
+        <div style="display:flex;justify-content:space-between;font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--dim);margin-top:4px"><span>0 H</span><span>23 H</span></div>
+      </div>
+
+      <p class="t-mono" style="margin-bottom:4px;font-size:.65rem">TOTAL DISPLACEMENT</p>
+      <div class="bigval" id="total-disp">3 DAYS, 0 HOURS</div>
+      <p class="errmsg show" id="e-dur" style="display:none">⚠ Please select at least 1 hour of stay</p>
+
+      <div class="brow">
+        <button class="btn btn-ghost" onclick="goBack()">← Back</button>
+        <button class="btn btn-prime" onclick="submitDuration()">NEXT →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 6: RETURN PLAN -->
+  <div class="screen" id="s6">
+    <div class="panel">
+      <span class="backlink" onclick="goBack()">← BACK</span>
+      <h2 class="t-section">Return Plan</h2>
+      <p class="t-mono" style="margin:6px 0 22px">STEP 5 OF 7 · WHERE WILL YOU RETURN?</p>
+
+      <label class="t-label">Return Option</label>
+      <div class="rcards">
+        <div class="rcard">
+          <input type="radio" name="retopt" id="ret-cur" value="current" checked onchange="toggleReturnField()">
+          <label class="rlabel" for="ret-cur">🏠 Current Location</label>
+        </div>
+        <div class="rcard">
+          <input type="radio" name="retopt" id="ret-cus" value="custom" onchange="toggleReturnField()">
+          <label class="rlabel" for="ret-cus">📍 Custom Location</label>
+        </div>
+      </div>
+
+      <!-- Custom return location (hidden until custom is selected) -->
+      <div class="condf" id="ret-fields">
+        <div class="igroup" style="position:relative;margin-top:14px">
+          <label class="t-label">Return Destination *</label>
+          <input type="text" class="ifield" id="f-ret" placeholder="Search destination…" oninput="searchReturn()" autocomplete="off">
+          <p class="errmsg" id="e-ret">⚠ Please choose a return destination from the list</p>
+          <div class="sugbox" id="sug-ret"></div>
+        </div>
+      </div>
+
+      <div class="brow">
+        <button class="btn btn-ghost" onclick="goBack()">← Back</button>
+        <button class="btn btn-prime" onclick="submitReturn()">NEXT →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 7: JOURNEY SUMMARY -->
+  <div class="screen" id="s7">
+    <div class="panel">
+      <h2 class="t-section">Journey Summary</h2>
+      <p class="t-mono" style="margin:6px 0 22px">STEP 6 OF 7 · REVIEW &amp; EDIT YOUR PLAN</p>
+      <div id="sum-cards"></div>
+      <div class="brow">
+        <button class="btn btn-ghost" onclick="goBack()">← Back</button>
+        <button class="btn btn-prime" onclick="goto(8)">PROCEED →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 8: SAFETY PROTOCOL -->
+  <div class="screen" id="s8">
+    <div class="panel">
+      <h2 class="t-section" style="color:var(--amber)">⚠ Safety Protocol</h2>
+      <p class="t-mono" style="margin:6px 0 22px">STEP 7 OF 7 · MANDATORY RISK ACKNOWLEDGMENT</p>
+
+      <div class="warnbox">
+        <h4>⚠ TEMPORAL PARADOX RISK</h4>
+        <p>Interacting with your past self or ancestors may create recursive timeline loops. Chronos Corp bears no liability for existential paradoxes or causality collapse events.</p>
+      </div>
+      <div class="warnbox">
+        <h4>⚠ HISTORICAL CONTAMINATION</h4>
+        <p>Introducing modern technology or knowledge violates the Temporal Non-Interference Act of 2041. Violations carry penalties of up to 1000 years of temporal community service.</p>
+      </div>
+      <div class="warnbox">
+        <h4>⚠ QUANTUM CELLULAR DISPLACEMENT</h4>
+        <p>Temporal displacement causes cellular displacement at the quantum level. A 0.003% material degradation per 100 years of travel is statistically expected and non-refundable.</p>
+      </div>
+
+      <div class="checkrow">
+        <input type="checkbox" id="cb-agree" onchange="onAgreementToggle()">
+        <label for="cb-agree">I acknowledge all risks and confirm my intent to proceed with time travel</label>
+      </div>
+
+      <div class="brow">
+        <button class="btn btn-danger" onclick="goBack()">← ABORT MISSION</button>
+        <button class="btn btn-prime" id="launch-btn" onclick="launchWarp()" disabled style="opacity:.35">INITIATE TRAVEL →</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end #app -->
+
+<!-- WARP ANIMATION OVERLAY -->
+<div id="screen-warp">
+  <div class="warplines" id="warplines"></div>
+  <div class="warp-title"  id="warp-title">INITIATING TEMPORAL DISPLACEMENT</div>
+  <div class="warp-detail" id="warp-detail">CALCULATING SPACETIME COORDINATES…</div>
+  <div class="wprogwrap"><div class="wprog" id="wprog"></div></div>
+</div>
+
+<!-- ARRIVAL SCREEN -->
+<div id="screen-arrival">
+  <div class="ring">⏱</div>
+  <p class="t-mono">TIME TRAVEL SUCCESSFUL</p>
+  <p class="t-mono">YOU HAVE ARRIVED AT</p>
+  <div class="arriveloc" id="ar-loc"></div>
+  <p class="t-mono" id="ar-time"></p>
+  <div class="arrivecard">
+    <div class="acrow"><div class="aclabel">TRAVELER</div>   <div class="acval" id="ar-name"></div></div>
+    <div class="acrow"><div class="aclabel">DURATION</div>   <div class="acval" id="ar-dur"></div></div>
+    <div class="acrow"><div class="aclabel">RETURN TO</div>  <div class="acval" id="ar-ret"></div></div>
+  </div>
+  <div style="display:flex;gap:14px;margin-top:10px">
+    <button class="btn btn-danger" onclick="endJourney()">END JOURNEY</button>
+    <button class="btn btn-ghost"  onclick="newJourney()">NEW JOURNEY</button>
+  </div>
+</div>
+
+<!--JAVASCRIPT -->
+<script>
+
+// ── CITY LIST ────────────────────────────────────────────────
+var CITIES = [
+  {n:"New York City, USA",    e:"🗽", c:[40.7, -74.0]},
+  {n:"London, UK",            e:"🎡", c:[51.5,  -0.1]},
+  {n:"Paris, France",         e:"🗼", c:[48.9,   2.3]},
+  {n:"Tokyo, Japan",          e:"🗾", c:[35.7, 139.7]},
+  {n:"Rome, Italy",           e:"🏛️", c:[41.9,  12.5]},
+  {n:"Sydney, Australia",     e:"🦘", c:[-33.9, 151.2]},
+  {n:"Cairo, Egypt",          e:"🏺", c:[30.0,  31.2]},
+  {n:"Dubai, UAE",            e:"🌆", c:[25.2,  55.3]},
+  {n:"Mumbai, India",         e:"🌊", c:[19.0,  72.8]},
+  {n:"New Delhi, India",      e:"🏛️", c:[28.6,  77.2]},
+  {n:"Jaipur, India",         e:"🏰", c:[26.9,  75.8]},
+  {n:"Agra, India",           e:"🕌", c:[27.2,  78.0]},
+  {n:"Goa, India",            e:"🏖️", c:[15.3,  74.1]},
+  {n:"Varanasi, India",       e:"🪔", c:[25.3,  83.0]},
+  {n:"Bangalore, India",      e:"💻", c:[12.9,  77.6]},
+  {n:"Beijing, China",        e:"🐉", c:[39.9, 116.4]},
+  {n:"Istanbul, Turkey",      e:"🕌", c:[41.0,  29.0]},
+  {n:"Moscow, Russia",        e:"🏰", c:[55.8,  37.6]},
+  {n:"Barcelona, Spain",      e:"🎨", c:[41.4,   2.2]},
+  {n:"Amsterdam, Netherlands",e:"🌷", c:[52.4,   4.9]},
+  {n:"Athens, Greece",        e:"⚱️", c:[38.0,  23.7]},
+  {n:"Machu Picchu, Peru",    e:"🏔️", c:[-13.2, -72.5]},
+  {n:"Cape Town, South Africa",e:"🏔️",c:[-33.9, 18.4]},
+  {n:"Bali, Indonesia",       e:"🌺", c:[-8.3, 115.1]},
+  {n:"Bangkok, Thailand",     e:"🛺", c:[13.8, 100.5]},
+  {n:"Singapore, Singapore",  e:"🦁", c:[1.3,  103.8]},
+  {n:"Kyoto, Japan",          e:"🌸", c:[35.0, 135.8]},
+  {n:"Venice, Italy",         e:"🚤", c:[45.4,  12.3]},
+  {n:"Petra, Jordan",         e:"🏜️", c:[30.3,  35.4]},
+  {n:"Reykjavik, Iceland",    e:"🌋", c:[64.1, -22.0]},
+];
+
+var MONTHS = ["","January","February","March","April","May","June","July","August","September","October","November","December"];
+
+var state = {
+  name:"", email:"",
+  dest:"", destOk: false,
+  period:"past", year:1776, month:"", day:"", hour:"12",
+  days:3, hours:0,
+  retOpt:"current", retDest:"", retOk:false
+};
+
+var currentScreen = 1;
+var navHistory    = [];
+
+(function createStars() {
+  var container = document.getElementById('stars');
+  for (var i = 0; i < 120; i++) {
+    var star = document.createElement('div');
+    star.className = 'star';
+    var size = Math.random() * 2.5 + 0.5;
+    star.style.cssText =
+      'left:'   + (Math.random() * 100) + '%;' +
+      'top:'    + (Math.random() * 100) + '%;' +
+      'width:'  + size + 'px;' +
+      'height:' + size + 'px;' +
+      '--d:'    + (2 + Math.random() * 4) + 's;' +
+      '--delay:'+ (Math.random() * 4) + 's';
+    container.appendChild(star);
+  }
+})();
+
+function initDots() {
+  var container = document.getElementById('stepdots');
+  container.innerHTML = '';
+  for (var i = 1; i <= 8; i++) {
+    var dot = document.createElement('div');
+    dot.className = 'sdot' + (i === currentScreen ? ' active' : i < currentScreen ? ' done' : '');
+    container.appendChild(dot);
+  }
+}
+
+function updateProgress() {
+  document.getElementById('pbar').style.width = ((currentScreen - 1) / 7 * 100) + '%';
+  var dots = document.querySelectorAll('.sdot');
+  dots.forEach(function(dot, i) {
+    dot.className = 'sdot' + (i + 1 === currentScreen ? ' active' : i + 1 < currentScreen ? ' done' : '');
+  });
+}
+
+// ── SCREEN NAVIGATION ────────────────────────────────────────
+// goto(n) shows screen n and hides the current one
+function goto(n) {
+  navHistory.push(currentScreen);
+  var currentEl = document.getElementById('s' + currentScreen);
+  if (currentEl) currentEl.classList.remove('active');
+
+  currentScreen = n;
+  var nextEl = document.getElementById('s' + n);
+  if (nextEl) {
+    nextEl.classList.remove('back-anim');
+    nextEl.classList.add('active');
+  }
+
+  // Special actions when entering certain screens
+  if (n === 7) buildSummary();
+
+  updateProgress();
+}
+
+function goBack() {
+  if (navHistory.length === 0) return;
+  var prevScreen = navHistory.pop();
+  var currentEl = document.getElementById('s' + currentScreen);
+  if (currentEl) currentEl.classList.remove('active');
+
+  currentScreen = prevScreen;
+  var prevEl = document.getElementById('s' + prevScreen);
+  if (prevEl) prevEl.classList.add('active');
+
+  updateProgress();
+}
+
+// ── GLITCH ANIMATION ON WELCOME TITLE
+
+setInterval(function() {
+  var title = document.getElementById('hero-title');
+  if (!title) return;
+  title.style.animation = 'glitch .3s ease 3';
+  setTimeout(function() { title.style.animation = ''; }, 1000);
+}, 5000);
+
+// ── SCREEN 2: VALIDATION 
+function validateName() {
+  var val = document.getElementById('f-name').value.trim();
+  var field = document.getElementById('f-name');
+  var err   = document.getElementById('e-name');
+  if (val.length >= 2) {
+    field.className = 'ifield ok';
+    err.className   = 'errmsg';
+    state.name = val;
+    return true;
+  } else {
+    field.className = 'ifield err';
+    err.className   = 'errmsg show';
+    return false;
+  }
+}
+
+function validateEmail() {
+  var val  = document.getElementById('f-email').value.trim();
+  var field = document.getElementById('f-email');
+  var err   = document.getElementById('e-email');
+  // Simple email check: must have @ and a dot after it
+  var ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+  if (ok) {
+    field.className = 'ifield ok';
+    err.className   = 'errmsg';
+    state.email = val;
+    return true;
+  } else {
+    field.className = 'ifield err';
+    err.className   = 'errmsg show';
+    return false;
+  }
+}
+
+function submitProfile() {
+  var nameOk  = validateName();
+  var emailOk = validateEmail();
+  if (nameOk && emailOk) goto(3);
+}
+
+// ── SCREEN 3: DESTINATION AUTOCOMPLETE
+function searchDestination() {
+  var query = document.getElementById('f-dest').value.toLowerCase();
+  state.destOk = false;
+  document.getElementById('f-dest').className = 'ifield';
+  showSuggestions('sug-dest', 'f-dest', query, pickDestination);
+}
+
+function showSuggestions(sugId, fieldId, query, onPick) {
+  var box = document.getElementById(sugId);
+  if (!query) { box.style.display = 'none'; return; }
+  var matches = CITIES.filter(function(c) { return c.n.toLowerCase().includes(query); });
+  if (!matches.length) { box.style.display = 'none'; return; }
+  box.innerHTML = matches.slice(0, 8).map(function(c) {
+    return '<div class="sugitem" onclick="' + onPick.name + '(\'' + c.n.replace(/'/g,"&#39;") + '\')">' +
+           '<span class="ico">' + c.e + '</span>' + c.n + '</div>';
+  }).join('');
+  box.style.display = 'block';
+}
+
+function pickDestination(name) {
+  var field = document.getElementById('f-dest');
+  field.value = name;
+  field.className = 'ifield ok';
+  document.getElementById('e-dest').className = 'errmsg';
+  document.getElementById('sug-dest').style.display = 'none';
+  state.dest   = name;
+  state.destOk = true;
+  // Move the globe pin to this city's position
+  updateGlobePin(name);
+  document.getElementById('maptxt').textContent = name.toUpperCase();
+}
+
+// Converts lat/lng to SVG x,y coordinates and shows the pin
+function updateGlobePin(name) {
+  var city = CITIES.find(function(c) { return c.n === name; });
+  if (!city) return;
+  var lat = city.c[0], lng = city.c[1];
+  // Map lat (-90 to 90) → SVG y (112 to 8), lng (-180 to 180) → SVG x (8 to 112)
+  var x = ((lng + 180) / 360) * 104 + 8;
+  var y = (1 - (lat + 90) / 180) * 104 + 8;
+  var pin  = document.getElementById('globe-pin');
+  var ring = document.getElementById('globe-ring');
+  pin.setAttribute('cx', x); pin.setAttribute('cy', y); pin.setAttribute('opacity','1');
+  ring.setAttribute('cx',x); ring.setAttribute('cy', y); ring.setAttribute('opacity','1');
+}
+
+function submitDestination() {
+  if (!state.destOk) {
+    document.getElementById('f-dest').className = 'ifield err';
+    document.getElementById('e-dest').className = 'errmsg show';
+    return;
+  }
+  goto(4);
+}
+
+// ── SCREEN 4: TRAVEL DATE
+function setPeriod(period) {
+  state.period = period;
+  // Past: year 1 to 2025. Future: year 2026 to 3000
+  var slider = document.getElementById('sl-year');
+  if (period === 'past') {
+    slider.min = 1; slider.max = 2025; slider.value = 1776;
+    document.getElementById('tb-past').classList.add('on');
+    document.getElementById('tb-future').classList.remove('on');
+  } else {
+    slider.min = 2026; slider.max = 3000; slider.value = 2100;
+    document.getElementById('tb-future').classList.add('on');
+    document.getElementById('tb-past').classList.remove('on');
+  }
+  onYearSlide();
+}
+
+function onYearSlide() {
+  var val = document.getElementById('sl-year').value;
+  document.getElementById('yr-disp').textContent = val;
+  state.year = val;
+}
+
+// Fills the Day dropdown based on selected month and year (handles leap years)
+function fillDays() {
+  state.month = document.getElementById('f-month').value;
+  var daySelect = document.getElementById('f-day');
+  daySelect.innerHTML = '<option value="">Day</option>';
+  if (!state.month) return;
+  var daysInMonth = new Date(state.year, parseInt(state.month), 0).getDate();
+  for (var d = 1; d <= daysInMonth; d++) {
+    daySelect.innerHTML += '<option value="' + d + '">' + d + '</option>';
+  }
+}
+
+function submitDate() {
+  state.month = document.getElementById('f-month').value;
+  state.day   = document.getElementById('f-day').value;
+  state.hour  = document.getElementById('f-hour').value;
+  if (!state.month || !state.day) {
+    alert('Please select a month and day.');
+    return;
+  }
+  goto(5);
+}
+
+// ── SCREEN 5: DURATION
+function updateDuration() {
+  state.days  = parseInt(document.getElementById('sl-days').value);
+  state.hours = parseInt(document.getElementById('sl-hrs').value);
+  document.getElementById('days-lbl').textContent  = state.days;
+  document.getElementById('hrs-lbl').textContent   = state.hours;
+  document.getElementById('days-disp').textContent = state.days + ' DAYS';
+  document.getElementById('total-disp').textContent = state.days + ' DAYS, ' + state.hours + ' HOURS';
+}
+
+function submitDuration() {
+  if (state.days === 0 && state.hours === 0) {
+    document.getElementById('e-dur').style.display = 'block';
+    return;
+  }
+  document.getElementById('e-dur').style.display = 'none';
+  goto(6);
+}
+
+// ── SCREEN 6: RETURN PLAN 
+function toggleReturnField() {
+  state.retOpt = document.querySelector('input[name=retopt]:checked').value;
+  var fields = document.getElementById('ret-fields');
+  fields.className = state.retOpt === 'custom' ? 'condf open' : 'condf';
+}
+
+function searchReturn() {
+  var query = document.getElementById('f-ret').value.toLowerCase();
+  state.retOk = false;
+  showSuggestions('sug-ret', 'f-ret', query, pickReturn);
+}
+
+function pickReturn(name) {
+  var field = document.getElementById('f-ret');
+  field.value = name;
+  field.className = 'ifield ok';
+  document.getElementById('e-ret').className = 'errmsg';
+  document.getElementById('sug-ret').style.display = 'none';
+  state.retDest = name;
+  state.retOk   = true;
+}
+
+function submitReturn() {
+  if (state.retOpt === 'custom' && !state.retOk) {
+    document.getElementById('f-ret').className = 'ifield err';
+    document.getElementById('e-ret').className = 'errmsg show';
+    return;
+  }
+  goto(7);
+}
+
+// ── SCREEN 7: JOURNEY SUMMARY
+// Builds the review cards dynamically from the state object
+function buildSummary() {
+  var returnStr  = state.retOpt === 'current' ? 'Current Location (Present Day)' : state.retDest;
+  var dateStr    = state.day + ' ' + MONTHS[parseInt(state.month)] + ', ' + state.year;
+  var durStr     = state.days + ' Days, ' + state.hours + ' Hours';
+
+  var rows = [
+    { label:'Traveler',    value:state.name,  screen:2 },
+    { label:'Email',       value:state.email, screen:2 },
+    { label:'Destination', value:state.dest,  screen:3 },
+    { label:'Travel Date', value:dateStr,     screen:4 },
+    { label:'Duration',    value:durStr,      screen:5 },
+    { label:'Return To',   value:returnStr,   screen:6 },
+  ];
+
+  document.getElementById('sum-cards').innerHTML = rows.map(function(row) {
+    return '<div class="sumcard">' +
+      '<div><div class="sumlabel">' + row.label + '</div><div class="sumval">' + row.value + '</div></div>' +
+      '<button class="editbtn" onclick="goto(' + row.screen + ')">EDIT</button>' +
+    '</div>';
+  }).join('');
+}
+
+// ── SCREEN 8: SAFETY PROTOCOL 
+// Enables the launch button only when the checkbox is ticked
+function onAgreementToggle() {
+  var agreed = document.getElementById('cb-agree').checked;
+  var btn    = document.getElementById('launch-btn');
+  btn.disabled    = !agreed;
+  btn.style.opacity = agreed ? '1' : '0.35';
+}
+
+// ── WARP ANIMATION 
+function launchWarp() {
+  document.getElementById('screen-warp').style.display = 'flex';
+  document.getElementById('pbar').style.width = '100%';
+  document.getElementById('stepdots').innerHTML = '';
+
+  // Create 50 random speed lines
+  var warpLines = document.getElementById('warplines');
+  warpLines.innerHTML = '';
+  for (var i = 0; i < 50; i++) {
+    var line = document.createElement('div');
+    line.className = 'wline';
+    var color = Math.random() > 0.4 ? '#00d4ff' : '#8b5cf6';
+    line.style.cssText =
+      'top:'        + (Math.random() * 100) + '%;' +
+      'width:'      + (80 + Math.random() * 250) + 'px;' +
+      '--d:'        + (0.25 + Math.random() * 0.7) + 's;' +
+      '--delay:'    + (Math.random() * 0.8) + 's;' +
+      '--op:'       + (0.2 + Math.random() * 0.8) + ';' +
+      'background:linear-gradient(90deg,transparent,' + color + ',transparent)';
+    warpLines.appendChild(line);
+  }
+
+  // Status messages shown one by one during the animation
+  var steps = [
+    { progress:10,  title:'INITIATING TEMPORAL DISPLACEMENT',  detail:'CALCULATING SPACETIME COORDINATES…' },
+    { progress:25,  title:'CHARGING FLUX CAPACITORS',          detail:'ENERGY LEVEL: 1.21 GIGAWATTS' },
+    { progress:45,  title:'WARPING TEMPORAL FIELD',            detail:'TARGET YEAR: ' + state.year + ' AD' },
+    { progress:60,  title:'QUANTUM TUNNEL ESTABLISHED',        detail:'DESTINATION: ' + state.dest.toUpperCase() },
+    { progress:78,  title:'APPROACHING TARGET TIMELINE',       detail:'SYNCHRONISING QUANTUM COHERENCE…' },
+    { progress:93,  title:'ARRIVAL SEQUENCE INITIATED',        detail:'MATERIALISING AT DESTINATION…' },
+    { progress:100, title:'ARRIVAL CONFIRMED',                 detail:'WELCOME TO YOUR DESTINATION' },
+  ];
+
+  var i = 0;
+  var interval = setInterval(function() {
+    if (i >= steps.length) {
+      clearInterval(interval);
+      setTimeout(showArrival, 900);
+      return;
+    }
+    document.getElementById('warp-title').textContent  = steps[i].title;
+    document.getElementById('warp-detail').textContent = steps[i].detail;
+    document.getElementById('wprog').style.width       = steps[i].progress + '%';
+    i++;
+  }, 520);
+}
+
+// ── ARRIVAL SCREEN 
+function showArrival() {
+  document.getElementById('screen-warp').style.display    = 'none';
+  document.getElementById('screen-arrival').style.display = 'flex';
+  var returnLabel = state.retOpt === 'current' ? 'Present-Day Location' : state.retDest;
+  var dateLabel   = state.day + ' ' + MONTHS[parseInt(state.month)] + ', ' + state.year;
+  document.getElementById('ar-loc').textContent  = state.dest.toUpperCase();
+  document.getElementById('ar-time').textContent = dateLabel;
+  document.getElementById('ar-name').textContent = state.name;
+  document.getElementById('ar-dur').textContent  = state.days + ' Days, ' + state.hours + ' Hours';
+  document.getElementById('ar-ret').textContent  = returnLabel;
+}
+
+function endJourney() {
+  if (confirm('End journey and return to the present?')) {
+    document.getElementById('screen-arrival').style.display = 'none';
+    newJourney();
+  }
+}
+
+// ── NEW JOURNEY (reset everything) 
+function newJourney() {
+  document.querySelectorAll('.screen').forEach(function(s) {
+  s.classList.remove('active');
+  });
+  document.getElementById('screen-arrival').style.display = 'none';
+  document.getElementById('screen-warp').style.display    = 'none';
+
+  // Reset all input fields
+  ['f-name','f-email','f-dest','f-ret'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) { el.value = ''; el.className = 'ifield'; }
+  });
+  document.getElementById('f-month').value   = '';
+  document.getElementById('f-day').innerHTML = '<option value="">Day</option>';
+  document.getElementById('sl-year').value   = 1776;
+  document.getElementById('sl-days').value   = 3;
+  document.getElementById('sl-hrs').value    = 0;
+  document.getElementById('ret-cur').checked = true;
+  document.getElementById('ret-fields').className = 'condf';
+  document.getElementById('cb-agree').checked     = false;
+  document.getElementById('launch-btn').disabled  = true;
+  document.getElementById('launch-btn').style.opacity = '0.35';
+  document.getElementById('globe-pin').setAttribute('opacity','0');
+  document.getElementById('globe-ring').setAttribute('opacity','0');
+  document.getElementById('maptxt').textContent = 'SELECT A DESTINATION BELOW';
+
+  // Reset state
+  state = { name:'', email:'', dest:'', destOk:false, period:'past', year:1776, month:'', day:'', hour:'12', days:3, hours:0, retOpt:'current', retDest:'', retOk:false };
+  navHistory = [];
+  currentScreen = 1;
+
+  updateDuration();
+  onYearSlide();
+  initDots();
+  currentScreen = 1;
+document.getElementById('s1').classList.add('active');
+updateProgress();
+}
+
+// Close suggestion dropdowns when clicking elsewhere
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('#f-dest') && !e.target.closest('#sug-dest')) document.getElementById('sug-dest').style.display = 'none';
+  if (!e.target.closest('#f-ret')  && !e.target.closest('#sug-ret'))  document.getElementById('sug-ret').style.display  = 'none';
+});
+
+initDots();
+updateDuration();
+onYearSlide();
+
+</script>
+</body>
+</html>
