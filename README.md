@@ -8,6 +8,19 @@ TimeMachine is a browser-based interactive prototype that guides users through t
 
 The interface uses a structured, multi-step flow to collect traveler information, destination, travel date, duration, return location, and final confirmation.
 
+## 📸 Screenshots
+
+### Welcome
+![TimeMachine Welcome](Welcome.png)
+
+### Destination Selection
+![Destination Selection](Destination.png)
+
+### Journey Summary
+![Journey Summary](Summary.png)
+
+### Arrival
+![Arrival Screen](Arrival.png)
 ## Features
 
 - Multi-step guided user journey
