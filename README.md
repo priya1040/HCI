@@ -1,2 +1,2 @@
-# HCI
-time machine prototype
+# Time-Machine
+Time Machine Prototype
